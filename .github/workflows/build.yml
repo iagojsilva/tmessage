@@ -1,0 +1,16 @@
+name: Build
+on: [push]
+env:
+  GOVERSION: 1.23.x
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 
+        uses: actions/checkout@v4
+      - name: Install Golang
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GOVERSION }}
+      - name: Build Project
+        run: go build .
