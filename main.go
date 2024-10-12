@@ -9,7 +9,7 @@ import (
 	"github.com/iago-silva-unvoid/tmessage/sources"
 )
  
-func main() 
+func main() {
  
   ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
   slack := &sources.Slack{}
