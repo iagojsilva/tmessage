@@ -1,4 +1,4 @@
-module github.com/iago-silva-unvoid/slack-client
+module github.com/iago-silva-unvoid/tmessage
 
 go 1.23.1
 
