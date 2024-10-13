@@ -39,19 +39,16 @@ func (s *Slack) GetMessages(ctx context.Context) (chan *Message) {
            for {
             select {
             case <-ctx.Done():
-                log.Println("Shutting down socketmode listener")
-                return
+              log.Println("[+] slack: Context is done!")
+              return
             case event := <-socketClient.Events:
                 switch event.Type {
-        
                 case socketmode.EventTypeEventsAPI:
- 
                     eventsAPI, ok := event.Data.(slackevents.EventsAPIEvent)
                     if !ok {
                         log.Printf("Could not type cast the event to the EventsAPI: %v\n", event)
                         continue
                     }
- 
                     socketClient.Ack(*event.Request)
                     err := HandleEventMessage(eventsAPI, client, messagesCh)
                     if err != nil {
