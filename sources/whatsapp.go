@@ -3,13 +3,18 @@ package sources
 import (
 	"context"
 	"fmt"
+	"log"
+	"os"
 
+	"github.com/mdp/qrterminal/v3"
+
+	"database/sql"
+
+	_ "github.com/mattn/go-sqlite3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
-  "database/sql"
-   _ "github.com/mattn/go-sqlite3"
 )
 
 type Whatsapp struct {}
@@ -40,57 +45,75 @@ func (w *Whatsapp) GetMessages(ctx context.Context) chan *Message {
   if err != nil {
     dbLog.Errorf("[-] failed to open database: %v", err)
   }
-	//container := sqlstore.NewWithDB(db, "sqlite3", dbLog)
+
   container, err := sqlstore.New("sqlite3", "file:./sqlite.db?_foreign_keys=on", dbLog)
 
 	if err != nil {
 		panic(err)
 	}
+
 	// If you want multiple sessions, remember their JIDs and use .GetDevice(jid) or .GetAllDevices() instead.
 	deviceStore, err := container.GetFirstDevice()
 	if err != nil {
 		panic(err)
 	}
+
 	clientLog := waLog.Stdout("Client", "ERROR", true)
 	client := whatsmeow.NewClient(deviceStore, clientLog)
-  
   messagesCh := make(chan *Message)
 
 	client.AddEventHandler(eventHandler(messagesCh))
 
-	if client.Store.ID == nil {
-		// No ID stored, new login
-		qrChan, _ := client.GetQRChannel(context.Background())
-		err = client.Connect()
-		if err != nil {
-			panic(err)
-		}
-		for evt := range qrChan {
-			if evt.Event == "code" {
-				// Render the QR code here
-				// e.g. qrterminal.GenerateHalfBlock(evt.Code, qrterminal.L, os.Stdout)
-				// or just manually `echo 2@... | qrencode -t ansiutf8` in a terminal
-				fmt.Println("QR code:", evt.Code)
-			} else {
-				fmt.Println("Login event:", evt.Event)
-			}
-		}
-	} else {
-		// Already logged in, just connect
-		err = client.Connect()
-		if err != nil {
-			panic(err)
-		}
-	}
 
   go func (){
+    log.Println("[+] Starting authentication")
+	  if client.Store.ID == nil {
+      log.Println("[+] No session found!")
+      log.Println("[+] Generating a QRCode")
+	  	// No ID stored, new login
+	  	qrChan, err := client.GetQRChannel(context.Background())
+      if err != nil {
+        panic(err)
+      }
+
+	  	err = client.Connect()
+	  	if err != nil {
+	  		panic(err)
+	  	}
+
+      for {
+        select {
+          case <- ctx.Done():
+            fmt.Println("[+] Whatsapp-auth: Context is done.")
+            client.Disconnect()
+          case evt := <- qrChan:
+	  		    if evt.Event == "code" {
+	  		    	// Render the QR code
+  		      qrterminal.GenerateHalfBlock(evt.Code, qrterminal.L, os.Stdout)
+	  		    } else {
+	  		    	fmt.Println("Login event:", evt.Event)
+	  		    }
+            return
+        }
+      }
+	  } else {
+	  	// Already logged in, just connect
+      log.Println("[+] Session found! Connecting...")
+	  	err = client.Connect()
+	  	if err != nil {
+	  		panic(err)
+	  	}
+      log.Println("[+] Sucessfully connected!")
+	  }
     for {
-    select {
-    case <- ctx.Done():
-      fmt.Println("[+] Whatsapp: Context is done.")
-      client.Disconnect()
+      select {
+      case <- ctx.Done():
+        fmt.Println("[+] Whatsapp: Context is done.")
+        client.Disconnect()
+        return
+      }
     }
-  }
-}()
+  }()
+
   return messagesCh	
 }
