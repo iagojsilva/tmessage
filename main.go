@@ -13,17 +13,21 @@ func main() {
  
   ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
   slack := &sources.Slack{}
-  messagesCh := slack.GetMessages(ctx)
+  wpp := &sources.Whatsapp{}
+  slackMessagesCh := slack.GetMessages(ctx)
+  wppMessagesCh := wpp.GetMessages(ctx)
 
   defer cancel()
 
   for {
      select {
      case <- ctx.Done():
-       fmt.Println("Context is done!")
+       fmt.Println("[+] main.go: Context is done!")
        return
-     case msg := <- messagesCh:
-       fmt.Printf("[+] Message received: [%s] %s\n", msg.Author.Name, msg.Text)
+     case msg := <- slackMessagesCh:
+       fmt.Printf("[+] slack: %s - %s\n", msg.Author.Name, msg.Text)
+     case msg := <- wppMessagesCh:
+       fmt.Printf("[+] wpp: %s - %s\n", msg.Author.Name, msg.Text)
      }
   }
 }
