@@ -25,9 +25,9 @@ func main() {
        fmt.Println("[+] main.go: Context is done!")
        return
      case msg := <- slackMessagesCh:
-       fmt.Printf("[+] slack: %s: %s\n", msg.Author.Name, msg.Text)
+       fmt.Printf("[+] slack: %s - %s\n", msg.Author.Name, msg.Text)
      case msg := <- wppMessagesCh:
-       fmt.Printf("[+] wpp: %s: %s\n", msg.Author.Name, msg.Text)
+       fmt.Printf("[+] wpp: %s - %s\n", msg.Author.Name, msg.Text)
      }
   }
 }

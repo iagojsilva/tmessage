@@ -19,19 +19,39 @@ import (
 
 type Whatsapp struct {}
 
-func eventHandler(messagesCh chan *Message) func(interface{}){
+func eventHandler(client *whatsmeow.Client, messagesCh chan *Message) func(interface{}){
   return func(evt interface{}) {
      var username string
      var text string
      audio := ""
-     image := ""
+     picture := ""
 	 switch v := evt.(type) {
 	   case *events.Message:
-       username = v.Info.PushName
-       text = v.Message.GetConversation()
+       fmt.Printf("Event type message: %+v\n", v)
+       // Handle group
+       userInfo, err := client.GetProfilePictureInfo(v.Info.Sender, &whatsmeow.GetProfilePictureParams{})
+       if err != nil {
+           log.Printf("Failed to user info: %v", err)
+           return
+       }
+       picture = userInfo.URL
+       if v.Info.MessageSource.IsGroup {
+         groupInfo, err := client.GetGroupInfo(v.Info.Chat)
+         if err != nil {
+           log.Printf("Failed to group info: %v", err)
+           return
+         }
+         username = fmt.Sprintf("%s:%s", groupInfo.Name, v.Info.PushName)
+         text = v.Message.GetConversation()
+       } else {
+         username = v.Info.PushName
+         text = v.Message.GetConversation()
+       }
+     default:
+       fmt.Printf("Not a event of type message: %+v\n", v)
+       break
 	   }
-
-   message := NewMessage(text, audio, image, NewAuthor(username, "", ""))
+   message := NewMessage(text, audio, picture, NewAuthor(username, "", ""))
    messagesCh <- message
   }
 }
@@ -62,7 +82,7 @@ func (w *Whatsapp) GetMessages(ctx context.Context) chan *Message {
 	client := whatsmeow.NewClient(deviceStore, clientLog)
   messagesCh := make(chan *Message)
 
-	client.AddEventHandler(eventHandler(messagesCh))
+	client.AddEventHandler(eventHandler(client, messagesCh))
 
 
   go func (){
