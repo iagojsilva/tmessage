@@ -35,7 +35,7 @@ func mainx() {
 
 
 func main(){
-  ui.Run()
+  ui.List()
 }
 
 
