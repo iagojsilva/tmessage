@@ -7,9 +7,10 @@ import (
 	"os/signal"
 
 	"github.com/iago-silva-unvoid/tmessage/sources"
+	"github.com/iago-silva-unvoid/tmessage/ui"
 )
  
-func main() {
+func mainx() {
  
   ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
   slack := &sources.Slack{}
@@ -33,6 +34,8 @@ func main() {
 }
 
 
-
+func main(){
+  ui.Run()
+}
 
 
