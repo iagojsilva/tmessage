@@ -13,6 +13,18 @@ func NewAuthor(name, email, picture string) *Author {
     ProfilePicture: picture,
   }
 }
+// TODO: Doc example of the Event types
+type Event struct {
+  Name string
+  Data any
+}
+
+func NewEvent(name string, data any) *Event {
+  return &Event{
+    Name: name,
+    Data: data,
+  }
+}
 
 type Message struct {
   Text string
