@@ -3,7 +3,6 @@ package sources
 import (
 	"context"
 	"fmt"
-	"log"
 
 	"database/sql"
 
@@ -16,7 +15,10 @@ import (
 
 const (
   QRCodeEventName = "qrcode"
-  MessageEventName = "message"
+  TextMessageEventName = "text-message"
+  VideoMessageEventName = "video-message"
+  AudioMessageEventName = "audio-message"
+  ImageMessageEventName = "image-message"
   LoginEventName = "login"
   SessionFoundEventName = "session-found"
   LoginSuccessEventName = "login-success"
@@ -27,38 +29,63 @@ type Whatsapp struct {}
 
 func eventHandler(client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
   return func(evt interface{}) {
+     var id string
      var username string
      var text string
-     audio := ""
-     picture := ""
-	 switch v := evt.(type) {
-	   case *events.Message:
-       //fmt.Printf("Event type message: %+v\n", v)
+     var profilePicture string
+     var audioMessageURL string
+     var imageMessageURL string
+     var videoMessageURL string
+     var eventName string
+
+     switch v := evt.(type) {
+     case *events.Message:
+       // fmt.Printf("Event type message: %+v\n", v)
        // Handle group
        userInfo, err := client.GetProfilePictureInfo(v.Info.Sender, &whatsmeow.GetProfilePictureParams{})
        if err != nil {
-           log.Printf("Failed to user info: %v", err)
-           return
+         // log.Printf("Failed to user info: %v", err)
+         return
        }
-       picture = userInfo.URL
+       id = v.Info.Sender.User
+       profilePicture = userInfo.URL
        if v.Info.MessageSource.IsGroup {
          groupInfo, err := client.GetGroupInfo(v.Info.Chat)
          if err != nil {
-           log.Printf("Failed to group info: %v", err)
+           // log.Printf("Failed to group info: %v", err)
            return
          }
-         username = fmt.Sprintf("%s:%s", groupInfo.Name, v.Info.PushName)
-         text = v.Message.GetConversation()
+         username = fmt.Sprintf("%s: %s", groupInfo.Name, v.Info.PushName)
        } else {
          username = v.Info.PushName
-         text = v.Message.GetConversation()
        }
-     default:
-       //fmt.Printf("Not a event of type message: %+v\n", v)
-       break
-	   }
-   message := NewMessage(text, picture, audio, NewAuthor(username, "", ""))
-   messagesCh <- NewEvent("message", message)
+       switch v.Info.Type {
+       case "text":
+         eventName = TextMessageEventName
+         text = v.Message.GetConversation()
+       case "media":
+         switch v.Info.MediaType{
+         case "image":
+           eventName = ImageMessageEventName
+           imageMessageURL = v.Message.ImageMessage.GetURL()
+           text = v.Message.ImageMessage.GetCaption()
+         case "video":
+           eventName = VideoMessageEventName
+           videoMessageURL = v.Message.VideoMessage.GetURL()
+           text = v.Message.VideoMessage.GetCaption()
+         case "audio", "ptt":
+           eventName = AudioMessageEventName
+           audioMessageURL = v.Message.AudioMessage.GetURL()
+           text = v.Message.VideoMessage.GetCaption()
+         }
+
+       default:
+         fmt.Printf("Not a event of type message: %+v\n", v)
+         break
+       }
+       message := NewMessage(text, imageMessageURL, videoMessageURL, audioMessageURL, NewAuthor(id, username, "", profilePicture))
+       messagesCh <- NewEvent(eventName, message)
+     }
   }
 }
 

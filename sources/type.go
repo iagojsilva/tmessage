@@ -1,16 +1,18 @@
 package sources
 
 type Author struct {
+  ID string
   Name string
   Email string
   // URL
-  ProfilePicture string
+  ProfilePicturePath string
 }
-func NewAuthor(name, email, picture string) *Author {
+func NewAuthor(id, name, email, picture string) *Author {
   return &Author{
+    ID: id,
     Name: name,
     Email: email,
-    ProfilePicture: picture,
+    ProfilePicturePath: picture,
   }
 }
 // TODO: Doc example of the Event types
@@ -32,13 +34,16 @@ type Message struct {
   Image string
   // URL
   Audio string
+  ImageMessageURL string
+  VideoMessageURL string
   Author *Author
 }
 
-func NewMessage(text, image, audio string, author *Author) *Message {
+func NewMessage(text, image, video, audio string, author *Author) *Message {
   return &Message{
     Text: text,
-    Image: image,
+    ImageMessageURL: image,
+    VideoMessageURL: image,
     Audio: audio,
     Author: author,
   }

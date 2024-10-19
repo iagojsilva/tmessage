@@ -103,8 +103,8 @@ func HandleMessageEvent(event *slackevents.MessageEvent, client *slack.Client, m
       channelName = userDest.RealName
     }
     text := strings.ToLower(event.Text)
-    author := NewAuthor(fmt.Sprintf("%s:%s", user.RealName, channelName), "", "")
-    message := NewMessage(text, "", "", author)
+    author := NewAuthor("", fmt.Sprintf("%s:%s", user.RealName, channelName), "", "")
+    message := NewMessage(text,"", "", "", author)
     messagesCh <- message 
 
     return nil

@@ -3,7 +3,6 @@ package ui
 import (
   "bytes"
   "fmt"
-  "log"
   "os"
   "os/exec"
 
@@ -75,20 +74,29 @@ func initialModel(eventsChan chan *sources.Event) model {
 // Msg
 
 type QRCodeMsg string
-type MessageMsg *sources.Message
+type TextMessageMsg *sources.Message
+type ImageMessageMsg *sources.Message
+type VideoMessageMsg *sources.Message
+type AudioMessageMsg *sources.Message
 type LoginMsg string
 type SessionFoundMsg string
 type LoginSuccessMsg string
 type ContextDoneMsg  string
 
-func waitForActivity(events chan *sources.Event) tea.Cmd {
+func waitForEvent(events chan *sources.Event) tea.Cmd {
   return func() tea.Msg {
     event := <- events
     switch event.Name{
     case sources.QRCodeEventName:
       return QRCodeMsg(event.Data.(string))
-    case sources.MessageEventName:
-      return MessageMsg(event.Data.(*sources.Message))
+    case sources.TextMessageEventName:
+      return TextMessageMsg(event.Data.(*sources.Message))
+    case sources.ImageMessageEventName:
+      return ImageMessageMsg(event.Data.(*sources.Message))
+    case sources.AudioMessageEventName:
+      return AudioMessageMsg(event.Data.(*sources.Message))
+    case sources.VideoMessageEventName:
+      return VideoMessageMsg(event.Data.(*sources.Message))
     case sources.LoginEventName:
       return LoginMsg(event.Data.(string))
     case sources.SessionFoundEventName:
@@ -98,18 +106,18 @@ func waitForActivity(events chan *sources.Event) tea.Cmd {
     case sources.ContexDoneEventName:
       return ContextDoneMsg(event.Data.(string))
     default:
-      log.Println("Default nil")
+      // log.Println("Default nil")
       return nil
     }
   }
 }
 
 func (m model) Init() tea.Cmd {
-  return waitForActivity(m.eventsChan)
+  return waitForEvent(m.eventsChan)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-  // log.Printf("%+v\n", msg)
+  //log.Printf("%+v\n", msg)
   switch msg := msg.(type) {
   case tea.KeyMsg:
     if msg.String() == "q"{
@@ -123,24 +131,43 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     var buf bytes.Buffer
     qrterminal.GenerateHalfBlock(qrcode, qrterminal.L, &buf)
     m.qrcode = buf.String()
-    return m, waitForActivity(m.eventsChan)
-    // TODO: Does fire after QRCode, should be another event
+    return m, waitForEvent(m.eventsChan)
+    // TODO: Does not fire after QRCode, should be another event
   case LoginSuccessMsg:
     m.qrcode = ""
-    return m, waitForActivity(m.eventsChan)
-  case MessageMsg:
+    return m, waitForEvent(m.eventsChan)
+  case TextMessageMsg:
     m.qrcode = ""
     // TODO: Code smell, shouldn't be needed
-    if msg.Text == ""{
-      return m, waitForActivity(m.eventsChan)
-    }
+    //if msg.Text == ""{
+    //  return m, waitForEvent(m.eventsChan)
+    //}
     newNotificationSound()
     cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name, msg.Text))
-    return m, tea.Batch(cmd, waitForActivity(m.eventsChan))
+    return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
+  case ImageMessageMsg:
+    m.qrcode = ""
+    // TODO: Code smell, shouldn't be needed
+    //if msg.Text == ""{
+    //  return m, waitForEvent(m.eventsChan)
+    //}
+    newNotificationSound()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 📷", msg.Text))
+    return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
+  case VideoMessageMsg:
+    m.qrcode = ""
+    newNotificationSound()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎥", msg.Text))
+    return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
+  case AudioMessageMsg:
+    m.qrcode = ""
+    newNotificationSound()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎧", "[this is a audio message, hit p to play]"))
+    return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   }
   var cmd tea.Cmd
   m.list, cmd = m.list.Update(msg)
-  return m, tea.Batch(cmd, waitForActivity(m.eventsChan))
+  return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
 }
 
 func (m model) View() string {
@@ -153,7 +180,7 @@ func (m model) View() string {
 func Run(eventsChan chan *sources.Event) {
   m := initialModel(eventsChan)
   
-  p := tea.NewProgram(m, tea.WithAltScreen())
+  p := tea.NewProgram(m, tea.WithAltScreen()) 
   if _, err := p.Run(); err != nil {
     fmt.Printf("Alas, there's been an error: %v", err)
     os.Exit(1)
