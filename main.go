@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/signal"
 
@@ -21,5 +22,18 @@ func main() {
 
 
   ui.Run(eventsChan)
+  // debug(eventsChan, ctx)
+}
+
+func debug(eventsChan chan *sources.Event, ctx context.Context) {
+  type Whatever ui.LoginMsg
+  for {
+    select {
+    case <- ctx.Done():
+      return
+    case event := <- eventsChan:
+      fmt.Printf("eventName: %s, eventData: %+v\n", event.Name, event.Data)
+    }
+  }
 }
 
