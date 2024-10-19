@@ -14,6 +14,15 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
+const (
+  QRCodeEventName = "qrcode"
+  MessageEventName = "message"
+  LoginEventName = "login"
+  SessionFoundEventName = "session-found"
+  LoginSuccessEventName = "login-success"
+  ContexDoneEventName = "context-done"
+)
+
 type Whatsapp struct {}
 
 func eventHandler(client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
@@ -104,27 +113,27 @@ func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
             client.Disconnect()
           case evt := <- qrChan:
 	  		    if evt.Event == "code" {
-             eventsChan <- NewEvent("qrcode", evt.Code) 
+             eventsChan <- NewEvent(QRCodeEventName, evt.Code) 
 	  		    } else {
-             eventsChan <- NewEvent("login", evt.Event) 
+             eventsChan <- NewEvent(LoginEventName, evt.Event) 
 	  		    }
             return
         }
       }
 	  } else {
 	  	// Already logged in, just connect
-      eventsChan <- NewEvent("session-found", "A session was found, connecting...") 
+      eventsChan <- NewEvent(SessionFoundEventName, "A session was found, connecting...") 
 	  	err = client.Connect()
 	  	if err != nil {
 	  		panic(err)
 	  	}
-      eventsChan <- NewEvent("login-sucess", "Sucessfull login") 
+      eventsChan <- NewEvent(LoginSuccessEventName,"Sucessfull login") 
 	  }
     for {
       select {
       case <- ctx.Done():
         fmt.Println("[+] Whatsapp: Context is done.")
-        eventsChan <- NewEvent("context-done", "context is done") 
+        eventsChan <- NewEvent(ContexDoneEventName, "context is done") 
         client.Disconnect()
         return
       }
