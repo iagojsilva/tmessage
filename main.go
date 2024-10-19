@@ -2,37 +2,24 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 
 	"github.com/iago-silva-unvoid/tmessage/sources"
+	"github.com/iago-silva-unvoid/tmessage/ui"
 )
  
 func main() {
- 
   ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
-  slack := &sources.Slack{}
+  // slack := &sources.Slack{}
   wpp := &sources.Whatsapp{}
-  slackMessagesCh := slack.GetMessages(ctx)
-  wppMessagesCh := wpp.GetMessages(ctx)
+  eventsChan := make(chan *sources.Event)
+  // slackMessagesCh := slack.GetMessages(ctx)
+  wpp.GetMessages(ctx, eventsChan)
 
   defer cancel()
 
-  for {
-     select {
-     case <- ctx.Done():
-       fmt.Println("[+] main.go: Context is done!")
-       return
-     case msg := <- slackMessagesCh:
-       fmt.Printf("[+] slack: %s - %s\n", msg.Author.Name, msg.Text)
-     case msg := <- wppMessagesCh:
-       fmt.Printf("[+] wpp: %s - %s\n", msg.Author.Name, msg.Text)
-     }
-  }
+
+  ui.Run(eventsChan)
 }
-
-
-
-
 

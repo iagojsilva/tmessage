@@ -4,9 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-
-	"github.com/mdp/qrterminal/v3"
 
 	"database/sql"
 
@@ -17,9 +14,18 @@ import (
 	waLog "go.mau.fi/whatsmeow/util/log"
 )
 
+const (
+  QRCodeEventName = "qrcode"
+  MessageEventName = "message"
+  LoginEventName = "login"
+  SessionFoundEventName = "session-found"
+  LoginSuccessEventName = "login-success"
+  ContexDoneEventName = "context-done"
+)
+
 type Whatsapp struct {}
 
-func eventHandler(client *whatsmeow.Client, messagesCh chan *Message) func(interface{}){
+func eventHandler(client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
   return func(evt interface{}) {
      var username string
      var text string
@@ -27,7 +33,7 @@ func eventHandler(client *whatsmeow.Client, messagesCh chan *Message) func(inter
      picture := ""
 	 switch v := evt.(type) {
 	   case *events.Message:
-       fmt.Printf("Event type message: %+v\n", v)
+       //fmt.Printf("Event type message: %+v\n", v)
        // Handle group
        userInfo, err := client.GetProfilePictureInfo(v.Info.Sender, &whatsmeow.GetProfilePictureParams{})
        if err != nil {
@@ -48,15 +54,15 @@ func eventHandler(client *whatsmeow.Client, messagesCh chan *Message) func(inter
          text = v.Message.GetConversation()
        }
      default:
-       fmt.Printf("Not a event of type message: %+v\n", v)
+       //fmt.Printf("Not a event of type message: %+v\n", v)
        break
 	   }
-   message := NewMessage(text, audio, picture, NewAuthor(username, "", ""))
-   messagesCh <- message
+   message := NewMessage(text, picture, audio, NewAuthor(username, "", ""))
+   messagesCh <- NewEvent("message", message)
   }
 }
 
-func (w *Whatsapp) GetMessages(ctx context.Context) chan *Message {
+func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
 	// |------------------------------------------------------------------------------------------------------|
 	// | NOTE: You must also import the appropriate DB connector, e.g. github.com/mattn/go-sqlite3 for SQLite |
 	// |------------------------------------------------------------------------------------------------------|
@@ -80,16 +86,15 @@ func (w *Whatsapp) GetMessages(ctx context.Context) chan *Message {
 
 	clientLog := waLog.Stdout("Client", "ERROR", true)
 	client := whatsmeow.NewClient(deviceStore, clientLog)
-  messagesCh := make(chan *Message)
 
-	client.AddEventHandler(eventHandler(client, messagesCh))
+	client.AddEventHandler(eventHandler(client, eventsChan))
 
 
   go func (){
-    log.Println("[+] Starting authentication")
+    // log.Println("[+] Starting authentication")
 	  if client.Store.ID == nil {
-      log.Println("[+] No session found!")
-      log.Println("[+] Generating a QRCode")
+      // log.Println("[+] No session found!")
+      // log.Println("[+] Generating a QRCode")
 	  	// No ID stored, new login
 	  	qrChan, err := client.GetQRChannel(context.Background())
       if err != nil {
@@ -108,32 +113,30 @@ func (w *Whatsapp) GetMessages(ctx context.Context) chan *Message {
             client.Disconnect()
           case evt := <- qrChan:
 	  		    if evt.Event == "code" {
-	  		    	// Render the QR code
-  		      qrterminal.GenerateHalfBlock(evt.Code, qrterminal.L, os.Stdout)
+             eventsChan <- NewEvent(QRCodeEventName, evt.Code) 
 	  		    } else {
-	  		    	fmt.Println("Login event:", evt.Event)
+             eventsChan <- NewEvent(LoginEventName, evt.Event) 
 	  		    }
             return
         }
       }
 	  } else {
 	  	// Already logged in, just connect
-      log.Println("[+] Session found! Connecting...")
+      eventsChan <- NewEvent(SessionFoundEventName, "A session was found, connecting...") 
 	  	err = client.Connect()
 	  	if err != nil {
 	  		panic(err)
 	  	}
-      log.Println("[+] Sucessfully connected!")
+      eventsChan <- NewEvent(LoginSuccessEventName,"Sucessfull login") 
 	  }
     for {
       select {
       case <- ctx.Done():
         fmt.Println("[+] Whatsapp: Context is done.")
+        eventsChan <- NewEvent(ContexDoneEventName, "context is done") 
         client.Disconnect()
         return
       }
     }
   }()
-
-  return messagesCh	
 }
