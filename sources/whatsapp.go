@@ -20,6 +20,7 @@ const (
   VideoMessageEventName = "video-message"
   AudioMessageEventName = "audio-message"
   ImageMessageEventName = "image-message"
+  StickerMessageEventName = "sticker-message"
   LoginEventName = "login"
   SessionFoundEventName = "session-found"
   LoginSuccessEventName = "login-success"
@@ -30,76 +31,83 @@ type Whatsapp struct {}
 
 func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
   return func(evt interface{}) {
-     var id string
-     var profilePictureID string
-     var username string
-     var text string
-     var profilePicture string
-     var media Media
-     var eventName string
+    var id string
+    var profilePictureID string
+    var username string
+    var text string
+    var profilePicture string
+    var media Media
+    var eventName string
 
-     switch v := evt.(type) {
-     case *events.Message:
-       log.Printf("Event type message: %+v\n", v)
-       // Handle group
-       userInfo, err := client.GetProfilePictureInfo(v.Info.Sender, &whatsmeow.GetProfilePictureParams{})
-       if err != nil {
-         // log.Printf("Failed to user info: %v", err)
-         return
-       }
-       id = v.Info.Sender.User
-       profilePictureID = userInfo.ID
-       profilePicture = userInfo.URL
-       if v.Info.MessageSource.IsGroup {
-         groupInfo, err := client.GetGroupInfo(v.Info.Chat)
-         if err != nil {
-           // log.Printf("Failed to group info: %v", err)
-           return
-         }
-         username = fmt.Sprintf("%s: %s", groupInfo.Name, v.Info.PushName)
-       } else {
-         username = v.Info.PushName
-       }
-       switch v.Info.Type {
-       case "text":
-         eventName = TextMessageEventName
-         text = v.Message.GetConversation()
-       case "media":
-         switch v.Info.MediaType{
-         case "image":
-           image, err := client.Download(v.Message.GetImageMessage())
-           if err != nil {
-             log.Printf("failed to download image, reason: %v", err)
-           }
-           eventName = ImageMessageEventName
-           media = NewMedia(v.Info.ID, v.Message.GetImageMessage().GetMimetype(), image)
-           text = v.Message.ImageMessage.GetCaption()
-         case "video":
-           video, err := client.Download(v.Message.GetVideoMessage())
-           if err != nil {
-             log.Printf("failed to download video, reason: %v", err)
-           }
-           eventName = VideoMessageEventName
-           media = NewMedia(v.Info.ID, v.Message.GetVideoMessage().GetMimetype(), video)
-           text = v.Message.VideoMessage.GetCaption()
-         case "audio", "ptt":
-           audio, err := client.Download(v.Message.GetAudioMessage())
-           if err != nil {
-             log.Printf("failed to download audio, reason: %v", err)
-           }
-           eventName = AudioMessageEventName
-           media = NewMedia(v.Info.ID, v.Message.GetAudioMessage().GetMimetype(), audio)
-           text = v.Message.VideoMessage.GetCaption()
-         }
-
-       default:
-         log.Printf("Not a event of type message: %+v\n", v)
-         break
-       }
-       author := NewAuthor(ctx, id, username, "", profilePictureID, profilePicture)
-       message := NewMessage(ctx, eventName, text, media, author)
-       messagesCh <- NewEvent(eventName, message)
-     }
+    switch v := evt.(type) {
+    case *events.Message:
+      log.Printf("Event type message: %+v\n", v)
+      // Handle group
+      userInfo, err := client.GetProfilePictureInfo(v.Info.Sender, &whatsmeow.GetProfilePictureParams{})
+      if err != nil {
+        log.Printf("Failed to user info: %v", err)
+        return
+      }
+      id = v.Info.Sender.User
+      profilePictureID = userInfo.ID
+      profilePicture = userInfo.URL
+      if v.Info.MessageSource.IsGroup {
+        groupInfo, err := client.GetGroupInfo(v.Info.Chat)
+        if err != nil {
+          log.Printf("Failed to group info: %v", err)
+          return
+        }
+        username = fmt.Sprintf("%s: %s", groupInfo.Name, v.Info.PushName)
+      } else {
+        username = v.Info.PushName
+      }
+      switch v.Info.Type {
+      case "text":
+        eventName = TextMessageEventName
+        text = v.Message.GetConversation()
+        log.Println("Text type")
+      case "media":
+        switch v.Info.MediaType {
+        case "image":
+          image, err := client.Download(v.Message.GetImageMessage())
+          if err != nil {
+            log.Printf("failed to download image, reason: %v", err)
+          }
+          eventName = ImageMessageEventName
+          media = NewMedia(v.Info.ID, v.Message.GetImageMessage().GetMimetype(), image)
+          text = v.Message.ImageMessage.GetCaption()
+        case "video":
+          video, err := client.Download(v.Message.GetVideoMessage())
+          if err != nil {
+            log.Printf("failed to download video, reason: %v", err)
+          }
+          eventName = VideoMessageEventName
+          media = NewMedia(v.Info.ID, v.Message.GetVideoMessage().GetMimetype(), video)
+          text = v.Message.VideoMessage.GetCaption()
+        case "audio", "ptt":
+          audio, err := client.Download(v.Message.GetAudioMessage())
+          if err != nil {
+            log.Printf("failed to download audio, reason: %v", err)
+          }
+          eventName = AudioMessageEventName
+          media = NewMedia(v.Info.ID, v.Message.GetAudioMessage().GetMimetype(), audio)
+        case "sticker":
+          sticker, err := client.Download(v.Message.GetStickerMessage())
+          if err != nil {
+            log.Printf("failed to download sticker, reason: %v", err)
+          }
+          eventName = StickerMessageEventName
+          media = NewMedia(v.Info.ID, v.Message.GetStickerMessage().GetMimetype(), sticker)
+        default:
+          log.Printf("Not a event of type message: %+v\n", v)
+          break
+        }
+      }
+      author := NewAuthor(ctx, id, username, "", profilePictureID, profilePicture)
+      log.Printf("new message event name: %s", eventName)
+      message := NewMessage(ctx, eventName, text, media, author)
+      messagesCh <- NewEvent(eventName, message)
+    }
   }
 }
 

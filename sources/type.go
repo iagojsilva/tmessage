@@ -141,7 +141,7 @@ type Message struct {
 func NewMessage(ctx context.Context, eventName, text string, media Media, author *Author) *Message {
   var contentPath string
   switch eventName {
-    case ImageMessageEventName, VideoMessageEventName, AudioMessageEventName:
+    case StickerMessageEventName, ImageMessageEventName, VideoMessageEventName, AudioMessageEventName:
       contentPath = WriteMediaToFile(ctx, media)
   }
 

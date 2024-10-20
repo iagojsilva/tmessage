@@ -12,6 +12,13 @@ import (
 )
  
 func main() {
+  file, err := os.Create("debug.log")
+  if err != nil {
+    log.Printf("failed to create log file %s, quiting.", file.Name())
+    return
+  }
+  log.SetOutput(file)
+
   ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
   defer cancel()
 
@@ -32,12 +39,6 @@ func main() {
 
 
   wpp.GetMessages(ctx, eventsChan)
-  file, err := os.Create("debug.log")
-  if err != nil {
-    log.Printf("failed to create log file %s, quiting.", file.Name())
-    return
-  }
-  log.SetOutput(file)
   ui.Run(eventsChan)
   // debug(eventsChan, ctx)
 }

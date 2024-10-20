@@ -34,8 +34,10 @@ func newItem(eventName string, message *sources.Message) item {
 
   switch eventName {
   case sources.TextMessageEventName:
-    authorName = message.Author.Name 
+    authorName = message.Author.Name
     text = message.Text
+  case sources.StickerMessageEventName:
+    authorName = message.Author.Name + " - 🔖"
   case sources.ImageMessageEventName:
     authorName = message.Author.Name + " - 📷"
     text = message.Text
@@ -44,7 +46,6 @@ func newItem(eventName string, message *sources.Message) item {
     text = message.Text
   case sources.AudioMessageEventName:
     authorName = message.Author.Name + " - 🎧"
-    text = "[this is a audio message, hit p to play]"
   }
   if text == "" {
     text = "[no text]"
@@ -104,13 +105,13 @@ func initialModel(eventsChan chan *sources.Event) model {
 type QRCodeMsg string
 type TextMessageMsg *sources.Message
 type ImageMessageMsg *sources.Message
+type StickerMessageMsg *sources.Message
 type VideoMessageMsg *sources.Message
 type AudioMessageMsg *sources.Message
 type LoginMsg string
 type SessionFoundMsg string
 type LoginSuccessMsg string
 type ContextDoneMsg  string
-type ProfilePictureBack  string
 
 func waitForEvent(events chan *sources.Event) tea.Cmd {
   return func() tea.Msg {
@@ -120,6 +121,8 @@ func waitForEvent(events chan *sources.Event) tea.Cmd {
       return QRCodeMsg(event.Data.(string))
     case sources.TextMessageEventName:
       return TextMessageMsg(event.Data.(*sources.Message))
+    case sources.StickerMessageEventName:
+      return StickerMessageMsg(event.Data.(*sources.Message))
     case sources.ImageMessageEventName:
       return ImageMessageMsg(event.Data.(*sources.Message))
     case sources.AudioMessageEventName:
@@ -167,7 +170,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
         log.Printf("item is not a item: %+v", item)
       }
       switch item.eventName {
-      case sources.ImageMessageEventName:
+      case sources.ImageMessageEventName, sources.StickerMessageEventName:
         media.ShowImage(item.contentPath)
       case sources.VideoMessageEventName:
         media.PlayVideo(item.contentPath)
@@ -199,6 +202,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     m.qrcode = ""
     media.PlayMessageNotification()
     cmd := m.list.InsertItem(len(m.list.Items()), newItem(sources.ImageMessageEventName, msg))
+    return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
+  case StickerMessageMsg:
+    m.qrcode = ""
+    media.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(sources.StickerMessageEventName, msg))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case VideoMessageMsg:
     m.qrcode = ""

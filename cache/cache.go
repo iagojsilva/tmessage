@@ -81,7 +81,6 @@ func (c *Cache[T]) Load () {
     cacheItem := NewCacheItem(filepath)
     c.cache[filename] = cacheItem
   }
-  log.Printf("cache: %+v", c.cache)
 }
 
 
