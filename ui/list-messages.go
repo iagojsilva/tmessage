@@ -1,16 +1,17 @@
 package ui
 
 import (
-  "bytes"
-  "fmt"
-  "os"
-  "os/exec"
+	"bytes"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
 
-  "github.com/charmbracelet/bubbles/list"
-  tea "github.com/charmbracelet/bubbletea"
-  "github.com/charmbracelet/lipgloss"
-  "github.com/iago-silva-unvoid/tmessage/sources"
-  "github.com/mdp/qrterminal/v3"
+	"github.com/charmbracelet/bubbles/list"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/iago-silva-unvoid/tmessage/sources"
+	"github.com/mdp/qrterminal/v3"
 )
 
 func newNotificationSound(){
@@ -28,13 +29,14 @@ var (
 )
 
 type item struct {
-  sender, text string
+  sender, text, picture string
 }
 
-func newItem(sender, text string) item {
+func newItem(sender, text, picture string) item {
   return item{
     sender: sender,
     text: text,
+    picture: picture,
   }
 }
 
@@ -46,6 +48,7 @@ type model struct {
   eventsChan chan *sources.Event
   list list.Model
   qrcode string
+  profilePicture string
 }
 
 func initialModel(eventsChan chan *sources.Event) model {
@@ -82,6 +85,7 @@ type LoginMsg string
 type SessionFoundMsg string
 type LoginSuccessMsg string
 type ContextDoneMsg  string
+type ProfilePictureBack  string
 
 func waitForEvent(events chan *sources.Event) tea.Cmd {
   return func() tea.Msg {
@@ -117,12 +121,27 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-  //log.Printf("%+v\n", msg)
+  log.Printf("%+v\n", msg)
   switch msg := msg.(type) {
   case tea.KeyMsg:
-    if msg.String() == "q"{
+    if msg.String() == "q" {
       return m, tea.Quit
     }
+    if msg.String() == "i" {
+      rawItem := m.list.SelectedItem()
+      item, ok := rawItem.(item)
+      if !ok {
+        log.Printf("item is not a item: %+v", item)
+      }
+      cmd := func() tea.Msg {
+        return ProfilePictureBack("")
+      }
+      m.profilePicture = item.picture
+      return m, cmd 
+    }
+  case ProfilePictureBack:
+    m.profilePicture = ""
+
   case tea.WindowSizeMsg:
     h, v := docStyle.GetFrameSize()
     m.list.SetSize(msg.Width-h, msg.Height-v)
@@ -143,7 +162,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     //  return m, waitForEvent(m.eventsChan)
     //}
     newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name, msg.Text))
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name, msg.Text, msg.Author.ProfilePicture.URL))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case ImageMessageMsg:
     m.qrcode = ""
@@ -152,17 +171,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     //  return m, waitForEvent(m.eventsChan)
     //}
     newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 📷", msg.Text))
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 📷", msg.Text, msg.Author.ProfilePicture.Path))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case VideoMessageMsg:
     m.qrcode = ""
     newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎥", msg.Text))
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎥", msg.Text, msg.Author.ProfilePicture.Path))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case AudioMessageMsg:
     m.qrcode = ""
     newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎧", "[this is a audio message, hit p to play]"))
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎧", "[this is a audio message, hit p to play]", msg.Author.ProfilePicture.Path))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   }
   var cmd tea.Cmd
@@ -173,6 +192,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m model) View() string {
   if m.qrcode != "" {
     return m.qrcode
+  }
+  if m.profilePicture != "" {
+    cmd := exec.Command("feh", "-F", m.profilePicture)
+    cmd.Start()
+
+    cmd = exec.Command("xdotool", "key", "ctrl+space")
+    cmd.Start()
+    return "user profile picture was opened. Press esc to go back."
   }
   return docStyle.Render(m.list.View())
 }

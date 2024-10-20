@@ -27,9 +27,10 @@ const (
 
 type Whatsapp struct {}
 
-func eventHandler(client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
+func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
   return func(evt interface{}) {
      var id string
+     var profilePictureID string
      var username string
      var text string
      var profilePicture string
@@ -48,6 +49,7 @@ func eventHandler(client *whatsmeow.Client, messagesCh chan *Event) func(interfa
          return
        }
        id = v.Info.Sender.User
+       profilePictureID = userInfo.ID
        profilePicture = userInfo.URL
        if v.Info.MessageSource.IsGroup {
          groupInfo, err := client.GetGroupInfo(v.Info.Chat)
@@ -83,7 +85,8 @@ func eventHandler(client *whatsmeow.Client, messagesCh chan *Event) func(interfa
          fmt.Printf("Not a event of type message: %+v\n", v)
          break
        }
-       message := NewMessage(text, imageMessageURL, videoMessageURL, audioMessageURL, NewAuthor(id, username, "", profilePicture))
+       author := NewAuthor(ctx, id, username, "", profilePictureID, profilePicture)
+       message := NewMessage(ctx, text, imageMessageURL, videoMessageURL, audioMessageURL, author)
        messagesCh <- NewEvent(eventName, message)
      }
   }
@@ -114,7 +117,7 @@ func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
 	clientLog := waLog.Stdout("Client", "ERROR", true)
 	client := whatsmeow.NewClient(deviceStore, clientLog)
 
-	client.AddEventHandler(eventHandler(client, eventsChan))
+	client.AddEventHandler(eventHandler(ctx, client, eventsChan))
 
 
   go func (){
