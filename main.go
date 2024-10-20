@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
-	"time"
 
 	"github.com/iago-silva-unvoid/tmessage/cache"
 	"github.com/iago-silva-unvoid/tmessage/sources"
@@ -34,14 +32,14 @@ func main() {
 
 
   wpp.GetMessages(ctx, eventsChan)
-  file, err := os.Create(fmt.Sprintf("%v.log", time.Now()))
+  file, err := os.Create("debug.log")
   if err != nil {
-    log.Println("failed to create log file, quiting.")
+    log.Printf("failed to create log file %s, quiting.", file.Name())
     return
   }
   log.SetOutput(file)
   ui.Run(eventsChan)
-  //debug(eventsChan, ctx)
+  // debug(eventsChan, ctx)
 }
 
 func debug(eventsChan chan *sources.Event, ctx context.Context) {
@@ -51,7 +49,7 @@ func debug(eventsChan chan *sources.Event, ctx context.Context) {
     case <- ctx.Done():
       return
     case event := <- eventsChan:
-      fmt.Printf("eventName: %s, eventData: %+v\n", event.Name, event.Data)
+      log.Printf("eventName: %s, eventData: %+v\n", event.Name, event.Data)
     }
   }
 }

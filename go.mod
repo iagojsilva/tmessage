@@ -6,10 +6,8 @@ require (
 	github.com/charmbracelet/bubbles v0.20.0
 	github.com/charmbracelet/bubbletea v1.1.1
 	github.com/charmbracelet/lipgloss v0.13.0
-	github.com/joho/godotenv v1.5.1
 	github.com/mattn/go-sqlite3 v1.14.23
 	github.com/mdp/qrterminal/v3 v3.2.0
-	github.com/slack-go/slack v0.14.0
 	go.mau.fi/whatsmeow v0.0.0-20241011190419-de8326a9d38d
 )
 

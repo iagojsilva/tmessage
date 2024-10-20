@@ -12,13 +12,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/iago-silva-unvoid/tmessage/sources"
+	"github.com/iago-silva-unvoid/tmessage/ui/audio"
 	"github.com/mdp/qrterminal/v3"
 )
-
-func newNotificationSound(){
-  cmd:= exec.Command("play", "ui/sound/new-notification.mp3")
-  cmd.Start()
-}
 
 var (
   titleStyle = lipgloss.NewStyle().
@@ -30,14 +26,15 @@ var (
 )
 
 type item struct {
-  sender, text, picture string
+  sender, text, picture, audio string
 }
 
-func newItem(sender, text, picture string) item {
+func newItem(sender, text, picture, audio string) item {
   return item{
     sender: sender,
     text: text,
     picture: picture,
+    audio: audio,
   }
 }
 
@@ -148,6 +145,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
       m.profilePicture = item.picture
       return m, cmd 
     }
+    if msg.String() == "p" {
+      rawItem := m.list.SelectedItem()
+      item, ok := rawItem.(item)
+      if !ok {
+        log.Printf("item is not a item: %+v", item)
+      }
+      audio.Play(item.audio)
+      return m, nil 
+    }
   case ProfilePictureBack:
     m.profilePicture = ""
 
@@ -170,8 +176,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     //if msg.Text == ""{
     //  return m, waitForEvent(m.eventsChan)
     //}
-    newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name, msg.Text, msg.Author.ProfilePicture.URL))
+    audio.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name, msg.Text, msg.Author.ProfilePicture.URL, ""))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case ImageMessageMsg:
     m.qrcode = ""
@@ -179,18 +185,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     //if msg.Text == ""{
     //  return m, waitForEvent(m.eventsChan)
     //}
-    newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 📷", msg.Text, msg.Author.ProfilePicture.Path))
+    audio.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 📷", msg.Text, msg.Author.ProfilePicture.Path, ""))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case VideoMessageMsg:
     m.qrcode = ""
-    newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎥", msg.Text, msg.Author.ProfilePicture.Path))
+    audio.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎥", msg.Text, msg.Author.ProfilePicture.Path, ""))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case AudioMessageMsg:
     m.qrcode = ""
-    newNotificationSound()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎧", "[this is a audio message, hit p to play]", msg.Author.ProfilePicture.Path))
+    audio.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎧", "[this is a audio message, hit p to play]", msg.Author.ProfilePicture.Path, msg.AudioMessagePath))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   }
   var cmd tea.Cmd

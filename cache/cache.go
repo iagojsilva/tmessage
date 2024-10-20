@@ -55,6 +55,7 @@ func (c *Cache[T]) Get(id string) (*CacheItem[T], error) {
 
 func (c *Cache[T]) Set(id string, value T) {
   c.cache[id] = NewCacheItem(value)
+  log.Printf("[cache:%s] added %s to the cache: %s", c.name, id, value)
 }
 
 func (c *Cache[T]) Join(filename string) string {
@@ -76,10 +77,11 @@ func (c *Cache[T]) Load () {
 
   for _, file := range files {
     filename := strings.TrimSuffix(file.Name(), filepath.Ext(file.Name()))
-    filepath := T(filepath.Join(c.cachePath, filename))
+    filepath := T(c.Join(file.Name()))
     cacheItem := NewCacheItem(filepath)
     c.cache[filename] = cacheItem
   }
+  log.Printf("cache: %+v", c.cache)
 }
 
 

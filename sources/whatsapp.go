@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"database/sql"
 
@@ -34,14 +35,14 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
      var username string
      var text string
      var profilePicture string
-     var audioMessageURL string
+     var audioMessage AudioMessage
      var imageMessageURL string
      var videoMessageURL string
      var eventName string
 
      switch v := evt.(type) {
      case *events.Message:
-       // fmt.Printf("Event type message: %+v\n", v)
+       log.Printf("Event type message: %+v\n", v)
        // Handle group
        userInfo, err := client.GetProfilePictureInfo(v.Info.Sender, &whatsmeow.GetProfilePictureParams{})
        if err != nil {
@@ -76,17 +77,21 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
            videoMessageURL = v.Message.VideoMessage.GetURL()
            text = v.Message.VideoMessage.GetCaption()
          case "audio", "ptt":
+           audio, err := client.Download(v.Message.GetAudioMessage())
+           if err != nil {
+             log.Printf("failed to download audio, reason: %v", err)
+           }
            eventName = AudioMessageEventName
-           audioMessageURL = v.Message.AudioMessage.GetURL()
+           audioMessage= NewAudioMessage(v.Info.ID, audio)
            text = v.Message.VideoMessage.GetCaption()
          }
 
        default:
-         fmt.Printf("Not a event of type message: %+v\n", v)
+         log.Printf("Not a event of type message: %+v\n", v)
          break
        }
        author := NewAuthor(ctx, id, username, "", profilePictureID, profilePicture)
-       message := NewMessage(ctx, text, imageMessageURL, videoMessageURL, audioMessageURL, author)
+       message := NewMessage(ctx, text, imageMessageURL, videoMessageURL, eventName, audioMessage, author)
        messagesCh <- NewEvent(eventName, message)
      }
   }

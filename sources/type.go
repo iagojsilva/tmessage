@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"time"
 
 	"github.com/iago-silva-unvoid/tmessage/cache"
@@ -41,18 +42,19 @@ func NewAuthor(ctx context.Context, id, name, email, profilePictureID, profilePi
   item, err := mediaCache.Get(profilePictureID)
 
   if err != nil {
-    log.Printf("could not download get media from cache, reason: %s", err)
+    log.Printf("could not get media from cache, reason: %s", err)
 
     if err == cache.CacheItemNotFoundErr {
-      destinationPath := mediaCache.Join(fmt.Sprintf("%s.%s", profilePictureID, "png"))
+      profilePicturePath = fmt.Sprintf("%s.%s", profilePictureID, "png")
+      destinationPath := mediaCache.Join(profilePicturePath)
       ctx, cancel := context.WithTimeout(ctx, time.Second * 5)
       defer cancel()
-      err = http.DownloadPicture(ctx, destinationPath, profilePictureURL)
+      err = http.DownloadMedia(ctx, destinationPath, profilePictureURL)
 
       if err != nil {
         log.Printf("could not download profile picture, reason: %s", err)
       } else {
-        mediaCache.Set(profilePictureID, profilePicturePath)
+        mediaCache.Set(profilePictureID, destinationPath)
       }
     }
   } else {
@@ -83,18 +85,94 @@ func NewEvent(name string, data any) *Event {
 
 type Message struct {
   Text string
-  AudioMessageURL string
+  AudioMessagePath string
   ImageMessageURL string
   VideoMessageURL string
   Author *Author
 }
 
-func NewMessage(ctx context.Context, text, image, video, audio string, author *Author) *Message {
+type AudioMessage struct {
+  ID string
+  Audio []byte
+}
+
+func NewAudioMessage(id string, audio []byte) AudioMessage {
+  return AudioMessage{
+    ID: id,
+    Audio: audio,
+  }
+}
+
+// func GetAudio(ctx context.Context, audioInfo AudioMessage) string {
+//   mediaCache, ok := cache.FromContextMediaCache(ctx)
+//   // Should never happen
+//   if !ok {
+//     log.Println("couldn't get media cache")
+//   }
+//   item, err := mediaCache.Get(audioInfo.ID)
+// 
+//   if err == cache.CacheItemNotFoundErr {
+//     audioFilename := fmt.Sprintf("%s.%s", audioInfo.ID, "mp3")
+//     audioPath := mediaCache.Join(audioFilename)
+//     ctx, cancel := context.WithTimeout(ctx, time.Second * 5)
+//     defer cancel()
+//     err = http.DownloadMedia(ctx, audioPath, audioInfo.URL)
+// 
+//     if err != nil {
+//       log.Printf("could not download audio, reason: %s", err)
+//     } else {
+//       mediaCache.Set(audioInfo.ID, audioPath)
+//     }
+//     return audioPath
+//   } else {
+//     return item.Value
+//   }
+// }
+func WriteAudioToFile(ctx context.Context, audioInfo AudioMessage) string {
+  mediaCache, ok := cache.FromContextMediaCache(ctx)
+  // Should never happen
+  if !ok {
+    log.Println("couldn't get media cache")
+  }
+  item, err := mediaCache.Get(audioInfo.ID)
+
+  if err == cache.CacheItemNotFoundErr {
+    filepath := mediaCache.Join(audioInfo.ID + ".ogg")
+    file, err := os.Create(filepath)
+    defer file.Close()
+    if err != nil {
+      log.Printf("failed to created file, reason %v", err)
+    }
+    n, err := file.Write(audioInfo.Audio)
+
+    if err != nil {
+      log.Printf("failed to write audio to file, reason %v", err)
+    }
+
+    if n != len(audioInfo.Audio){
+      log.Printf("wrote %d, expected %d", n, len(audioInfo.Audio))
+    }
+    mediaCache.Set(audioInfo.ID, filepath)
+    return filepath
+  } else {
+    return item.Value
+  }
+
+}
+
+func NewMessage(ctx context.Context, text, image, video, eventName string, audio AudioMessage, author *Author) *Message {
+  var audioMessagePath string
+  switch eventName {
+  case AudioMessageEventName:
+    audioMessagePath = WriteAudioToFile(ctx, audio)
+  }
+  
+
   return &Message{
     Text: text,
     ImageMessageURL: image,
     VideoMessageURL: video,
-    AudioMessageURL: audio,
+    AudioMessagePath: audioMessagePath,
     Author: author,
   }
 }

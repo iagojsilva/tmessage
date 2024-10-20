@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-func DownloadPicture(ctx context.Context, destinationPath, url string) error {
+func DownloadMedia(ctx context.Context, destinationPath, url string) error {
   req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
   if err != nil {
     return err
