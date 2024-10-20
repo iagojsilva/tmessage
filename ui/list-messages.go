@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -64,6 +65,14 @@ func initialModel(eventsChan chan *sources.Event) model {
 
   delegate := list.NewDefaultDelegate()
   delegate.Styles = itemStyle
+  delegate.ShortHelpFunc = func() []key.Binding {
+    i :=
+    key.NewBinding(
+      key.WithKeys("i"),
+      key.WithHelp("i", "open profile picture"),
+    )
+    return []key.Binding{i}
+  }
   list := list.New([]list.Item{}, delegate, 0, 0)
   list.Title = "Whatsapp"
   list.Styles.Title = titleStyle
@@ -197,9 +206,9 @@ func (m model) View() string {
     cmd := exec.Command("feh", "-F", m.profilePicture)
     cmd.Start()
 
+    // This is needed only for me Iago
     cmd = exec.Command("xdotool", "key", "ctrl+space")
     cmd.Start()
-    return "user profile picture was opened. Press esc to go back."
   }
   return docStyle.Render(m.list.View())
 }
