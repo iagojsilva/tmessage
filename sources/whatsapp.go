@@ -35,9 +35,7 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
      var username string
      var text string
      var profilePicture string
-     var audioMessage AudioMessage
-     var imageMessageURL string
-     var videoMessageURL string
+     var media Media
      var eventName string
 
      switch v := evt.(type) {
@@ -69,12 +67,20 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
        case "media":
          switch v.Info.MediaType{
          case "image":
+           image, err := client.Download(v.Message.GetImageMessage())
+           if err != nil {
+             log.Printf("failed to download image, reason: %v", err)
+           }
            eventName = ImageMessageEventName
-           imageMessageURL = v.Message.ImageMessage.GetURL()
+           media = NewMedia(v.Info.ID, v.Message.GetImageMessage().GetMimetype(), image)
            text = v.Message.ImageMessage.GetCaption()
          case "video":
+           video, err := client.Download(v.Message.GetVideoMessage())
+           if err != nil {
+             log.Printf("failed to download video, reason: %v", err)
+           }
            eventName = VideoMessageEventName
-           videoMessageURL = v.Message.VideoMessage.GetURL()
+           media = NewMedia(v.Info.ID, v.Message.GetVideoMessage().GetMimetype(), video)
            text = v.Message.VideoMessage.GetCaption()
          case "audio", "ptt":
            audio, err := client.Download(v.Message.GetAudioMessage())
@@ -82,7 +88,7 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
              log.Printf("failed to download audio, reason: %v", err)
            }
            eventName = AudioMessageEventName
-           audioMessage= NewAudioMessage(v.Info.ID, audio)
+           media = NewMedia(v.Info.ID, v.Message.GetAudioMessage().GetMimetype(), audio)
            text = v.Message.VideoMessage.GetCaption()
          }
 
@@ -91,7 +97,7 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
          break
        }
        author := NewAuthor(ctx, id, username, "", profilePictureID, profilePicture)
-       message := NewMessage(ctx, text, imageMessageURL, videoMessageURL, eventName, audioMessage, author)
+       message := NewMessage(ctx, eventName, text, media, author)
        messagesCh <- NewEvent(eventName, message)
      }
   }

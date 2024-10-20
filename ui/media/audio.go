@@ -1,13 +1,13 @@
-package audio
+package media
 
 import "os/exec"
 
 
-func Play(audioFilepath string) {
+func PlayAudio(audioFilepath string) {
   cmd:= exec.Command("ffplay", "-autoexit", audioFilepath)
   cmd.Start()
 }
 
 func PlayMessageNotification(){
-  Play("ui/sound/new-notification.mp3")
+  PlayAudio("ui/media/new-notification.mp3")
 }

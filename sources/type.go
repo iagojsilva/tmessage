@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/iago-silva-unvoid/tmessage/cache"
@@ -83,96 +84,70 @@ func NewEvent(name string, data any) *Event {
   }
 }
 
+
+
+func NewMedia(id, mimeType string, content []byte) Media {
+  return Media{
+    ID: id,
+    MimeType: mimeType,
+    Content: content,
+  }
+}
+
+type Media struct {
+  ID string
+  Content []byte
+  MimeType string
+}
+
+func WriteMediaToFile(ctx context.Context, media Media) string {
+    mediaCache, ok := cache.FromContextMediaCache(ctx)
+    // Should never happen
+    if !ok {
+      log.Println("couldn't get media cache")
+    }
+    item, err := mediaCache.Get(media.ID)
+
+    if err == cache.CacheItemNotFoundErr {
+      filetype := strings.Split(media.MimeType, "/")[1]
+      filepath := mediaCache.Join(media.ID + "." + filetype)
+      file, err := os.Create(filepath)
+      defer file.Close()
+      if err != nil {
+        log.Printf("failed to created file, reason %v", err)
+      }
+      n, err := file.Write(media.Content)
+
+      if err != nil {
+        log.Printf("failed to write content to file, reason %v", err)
+      }
+
+      if n != len(media.Content){
+        log.Printf("wrote %d, expected %d", n, len(media.Content))
+      }
+      mediaCache.Set(media.ID, filepath)
+      return filepath
+    } else {
+      return item.Value
+    }
+}
+
 type Message struct {
   Text string
-  AudioMessagePath string
-  ImageMessageURL string
-  VideoMessageURL string
+  Type string
+  ContentPath string
   Author *Author
 }
-
-type AudioMessage struct {
-  ID string
-  Audio []byte
-}
-
-func NewAudioMessage(id string, audio []byte) AudioMessage {
-  return AudioMessage{
-    ID: id,
-    Audio: audio,
-  }
-}
-
-// func GetAudio(ctx context.Context, audioInfo AudioMessage) string {
-//   mediaCache, ok := cache.FromContextMediaCache(ctx)
-//   // Should never happen
-//   if !ok {
-//     log.Println("couldn't get media cache")
-//   }
-//   item, err := mediaCache.Get(audioInfo.ID)
-// 
-//   if err == cache.CacheItemNotFoundErr {
-//     audioFilename := fmt.Sprintf("%s.%s", audioInfo.ID, "mp3")
-//     audioPath := mediaCache.Join(audioFilename)
-//     ctx, cancel := context.WithTimeout(ctx, time.Second * 5)
-//     defer cancel()
-//     err = http.DownloadMedia(ctx, audioPath, audioInfo.URL)
-// 
-//     if err != nil {
-//       log.Printf("could not download audio, reason: %s", err)
-//     } else {
-//       mediaCache.Set(audioInfo.ID, audioPath)
-//     }
-//     return audioPath
-//   } else {
-//     return item.Value
-//   }
-// }
-func WriteAudioToFile(ctx context.Context, audioInfo AudioMessage) string {
-  mediaCache, ok := cache.FromContextMediaCache(ctx)
-  // Should never happen
-  if !ok {
-    log.Println("couldn't get media cache")
-  }
-  item, err := mediaCache.Get(audioInfo.ID)
-
-  if err == cache.CacheItemNotFoundErr {
-    filepath := mediaCache.Join(audioInfo.ID + ".ogg")
-    file, err := os.Create(filepath)
-    defer file.Close()
-    if err != nil {
-      log.Printf("failed to created file, reason %v", err)
-    }
-    n, err := file.Write(audioInfo.Audio)
-
-    if err != nil {
-      log.Printf("failed to write audio to file, reason %v", err)
-    }
-
-    if n != len(audioInfo.Audio){
-      log.Printf("wrote %d, expected %d", n, len(audioInfo.Audio))
-    }
-    mediaCache.Set(audioInfo.ID, filepath)
-    return filepath
-  } else {
-    return item.Value
-  }
-
-}
-
-func NewMessage(ctx context.Context, text, image, video, eventName string, audio AudioMessage, author *Author) *Message {
-  var audioMessagePath string
+func NewMessage(ctx context.Context, eventName, text string, media Media, author *Author) *Message {
+  var contentPath string
   switch eventName {
-  case AudioMessageEventName:
-    audioMessagePath = WriteAudioToFile(ctx, audio)
+    case ImageMessageEventName, VideoMessageEventName, AudioMessageEventName:
+      contentPath = WriteMediaToFile(ctx, media)
   }
-  
 
   return &Message{
     Text: text,
-    ImageMessageURL: image,
-    VideoMessageURL: video,
-    AudioMessagePath: audioMessagePath,
+    ContentPath: contentPath,
     Author: author,
   }
 }

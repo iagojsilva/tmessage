@@ -5,14 +5,13 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/iago-silva-unvoid/tmessage/sources"
-	"github.com/iago-silva-unvoid/tmessage/ui/audio"
+	"github.com/iago-silva-unvoid/tmessage/ui/media"
 	"github.com/mdp/qrterminal/v3"
 )
 
@@ -26,15 +25,36 @@ var (
 )
 
 type item struct {
-  sender, text, picture, audio string
+  sender, text, profilePicturePath, contentPath, eventName string
 }
 
-func newItem(sender, text, picture, audio string) item {
+func newItem(eventName string, message *sources.Message) item {
+  var authorName string
+  var text string 
+
+  switch eventName {
+  case sources.TextMessageEventName:
+    authorName = message.Author.Name 
+    text = message.Text
+  case sources.ImageMessageEventName:
+    authorName = message.Author.Name + " - 📷"
+    text = message.Text
+  case sources.VideoMessageEventName:
+    authorName = message.Author.Name + " - 🎥"
+    text = message.Text
+  case sources.AudioMessageEventName:
+    authorName = message.Author.Name + " - 🎧"
+    text = "[this is a audio message, hit p to play]"
+  }
+  if text == "" {
+    text = "[no text]"
+  }
   return item{
-    sender: sender,
+    eventName: eventName,
+    sender: authorName,
     text: text,
-    picture: picture,
-    audio: audio,
+    profilePicturePath: message.Author.ProfilePicture.Path,
+    contentPath: message.ContentPath,
   }
 }
 
@@ -46,7 +66,6 @@ type model struct {
   eventsChan chan *sources.Event
   list list.Model
   qrcode string
-  profilePicture string
 }
 
 func initialModel(eventsChan chan *sources.Event) model {
@@ -116,7 +135,7 @@ func waitForEvent(events chan *sources.Event) tea.Cmd {
     case sources.ContexDoneEventName:
       return ContextDoneMsg(event.Data.(string))
     default:
-      // log.Println("Default nil")
+      log.Println("Default nil")
       return nil
     }
   }
@@ -139,11 +158,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
       if !ok {
         log.Printf("item is not a item: %+v", item)
       }
-      cmd := func() tea.Msg {
-        return ProfilePictureBack("")
-      }
-      m.profilePicture = item.picture
-      return m, cmd 
+      media.ShowImage(item.profilePicturePath)
     }
     if msg.String() == "p" {
       rawItem := m.list.SelectedItem()
@@ -151,11 +166,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
       if !ok {
         log.Printf("item is not a item: %+v", item)
       }
-      audio.Play(item.audio)
+      switch item.eventName {
+      case sources.ImageMessageEventName:
+        media.ShowImage(item.contentPath)
+      case sources.VideoMessageEventName:
+        media.PlayVideo(item.contentPath)
+      case sources.AudioMessageEventName:
+        media.PlayAudio(item.contentPath)
+      }
       return m, nil 
     }
-  case ProfilePictureBack:
-    m.profilePicture = ""
 
   case tea.WindowSizeMsg:
     h, v := docStyle.GetFrameSize()
@@ -172,31 +192,23 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     return m, waitForEvent(m.eventsChan)
   case TextMessageMsg:
     m.qrcode = ""
-    // TODO: Code smell, shouldn't be needed
-    //if msg.Text == ""{
-    //  return m, waitForEvent(m.eventsChan)
-    //}
-    audio.PlayMessageNotification()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name, msg.Text, msg.Author.ProfilePicture.URL, ""))
+    media.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(sources.TextMessageEventName, msg))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case ImageMessageMsg:
     m.qrcode = ""
-    // TODO: Code smell, shouldn't be needed
-    //if msg.Text == ""{
-    //  return m, waitForEvent(m.eventsChan)
-    //}
-    audio.PlayMessageNotification()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 📷", msg.Text, msg.Author.ProfilePicture.Path, ""))
+    media.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(sources.ImageMessageEventName, msg))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case VideoMessageMsg:
     m.qrcode = ""
-    audio.PlayMessageNotification()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎥", msg.Text, msg.Author.ProfilePicture.Path, ""))
+    media.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(sources.VideoMessageEventName, msg))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   case AudioMessageMsg:
     m.qrcode = ""
-    audio.PlayMessageNotification()
-    cmd := m.list.InsertItem(len(m.list.Items()), newItem(msg.Author.Name + " - 🎧", "[this is a audio message, hit p to play]", msg.Author.ProfilePicture.Path, msg.AudioMessagePath))
+    media.PlayMessageNotification()
+    cmd := m.list.InsertItem(len(m.list.Items()), newItem(sources.AudioMessageEventName, msg))
     return m, tea.Batch(cmd, waitForEvent(m.eventsChan))
   }
   var cmd tea.Cmd
@@ -207,14 +219,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m model) View() string {
   if m.qrcode != "" {
     return m.qrcode
-  }
-  if m.profilePicture != "" {
-    cmd := exec.Command("feh", "-F", m.profilePicture)
-    cmd.Start()
-
-    // This is needed only for me Iago
-    cmd = exec.Command("xdotool", "key", "ctrl+space")
-    cmd.Start()
   }
   return docStyle.Render(m.list.View())
 }
