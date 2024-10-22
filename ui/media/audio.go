@@ -4,7 +4,7 @@ import "os/exec"
 
 
 func PlayAudio(audioFilepath string) {
-  cmd:= exec.Command("ffplay", "-autoexit", audioFilepath)
+  cmd:= exec.Command("ffplay", "-nodisp", "-autoexit", audioFilepath)
   cmd.Start()
 }
 
