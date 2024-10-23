@@ -1,3 +1,5 @@
 .env
 tmessage
 sqlite.db
+*.log
+.cache/
