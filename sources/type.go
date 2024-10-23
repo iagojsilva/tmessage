@@ -1,15 +1,15 @@
 package sources
 
 import (
-	"context"
-	"fmt"
-	"log"
-	"os"
-	"strings"
-	"time"
+  "context"
+  "fmt"
+  "log"
+  "os"
+  "strings"
+  "time"
 
-	"github.com/iago-silva-unvoid/tmessage/cache"
-	"github.com/iago-silva-unvoid/tmessage/http"
+  "github.com/iago-silva-unvoid/tmessage/cache"
+  "github.com/iago-silva-unvoid/tmessage/http"
 )
 
 type Author struct {
@@ -101,35 +101,35 @@ type Media struct {
 }
 
 func WriteMediaToFile(ctx context.Context, media Media) string {
-    mediaCache, ok := cache.FromContextMediaCache(ctx)
-    // Should never happen
-    if !ok {
-      log.Println("couldn't get media cache")
+  mediaCache, ok := cache.FromContextMediaCache(ctx)
+  // Should never happen
+  if !ok {
+    log.Println("couldn't get media cache")
+  }
+  item, err := mediaCache.Get(media.ID)
+
+  if err == cache.CacheItemNotFoundErr {
+    filetype := strings.Split(media.MimeType, "/")[1]
+    filepath := mediaCache.Join(media.ID + "." + filetype)
+    file, err := os.Create(filepath)
+    defer file.Close()
+    if err != nil {
+      log.Printf("failed to created file, reason %v", err)
     }
-    item, err := mediaCache.Get(media.ID)
+    n, err := file.Write(media.Content)
 
-    if err == cache.CacheItemNotFoundErr {
-      filetype := strings.Split(media.MimeType, "/")[1]
-      filepath := mediaCache.Join(media.ID + "." + filetype)
-      file, err := os.Create(filepath)
-      defer file.Close()
-      if err != nil {
-        log.Printf("failed to created file, reason %v", err)
-      }
-      n, err := file.Write(media.Content)
-
-      if err != nil {
-        log.Printf("failed to write content to file, reason %v", err)
-      }
-
-      if n != len(media.Content){
-        log.Printf("wrote %d, expected %d", n, len(media.Content))
-      }
-      mediaCache.Set(media.ID, filepath)
-      return filepath
-    } else {
-      return item.Value
+    if err != nil {
+      log.Printf("failed to write content to file, reason %v", err)
     }
+
+    if n != len(media.Content){
+      log.Printf("wrote %d, expected %d", n, len(media.Content))
+    }
+    mediaCache.Set(media.ID, filepath)
+    return filepath
+  } else {
+    return item.Value
+  }
 }
 
 type Message struct {
@@ -141,8 +141,8 @@ type Message struct {
 func NewMessage(ctx context.Context, eventName, text string, media Media, author *Author) *Message {
   var contentPath string
   switch eventName {
-    case StickerMessageEventName, ImageMessageEventName, VideoMessageEventName, AudioMessageEventName:
-      contentPath = WriteMediaToFile(ctx, media)
+  case StickerMessageEventName, ImageMessageEventName, VideoMessageEventName, AudioMessageEventName:
+    contentPath = WriteMediaToFile(ctx, media)
   }
 
   return &Message{

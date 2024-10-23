@@ -1,17 +1,17 @@
 package sources
 
 import (
-	"context"
-	"fmt"
-	"log"
+  "context"
+  "fmt"
+  "log"
 
-	"database/sql"
+  "database/sql"
 
-	_ "github.com/mattn/go-sqlite3"
-	"go.mau.fi/whatsmeow"
-	"go.mau.fi/whatsmeow/store/sqlstore"
-	"go.mau.fi/whatsmeow/types/events"
-	waLog "go.mau.fi/whatsmeow/util/log"
+  _ "github.com/mattn/go-sqlite3"
+  "go.mau.fi/whatsmeow"
+  "go.mau.fi/whatsmeow/store/sqlstore"
+  "go.mau.fi/whatsmeow/types/events"
+  waLog "go.mau.fi/whatsmeow/util/log"
 )
 
 const (
@@ -65,7 +65,7 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
       case "text":
         eventName = TextMessageEventName
         text = v.Message.GetConversation()
-        log.Println("Text type")
+
       case "media":
         switch v.Info.MediaType {
         case "image":
@@ -103,6 +103,18 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
           break
         }
       }
+      // If .GetConversion is nil then it is a reply
+      quotedText := v.Message.GetExtendedTextMessage().GetContextInfo().GetQuotedMessage().GetConversation()
+      if quotedText != "" {
+        switch eventName {
+        case TextMessageEventName:
+          message := v.Message.ExtendedTextMessage.GetText()
+          text = fmt.Sprintf("> %s\n%s", quotedText, message)
+        case ImageMessageEventName, VideoMessageEventName, StickerMessageEventName, AudioMessageEventName:
+          text = fmt.Sprintf("> %s\n%s", "[replied a media message]", "[no text]")
+          log.Printf("on image message, quotedText is not nil: %s", quotedText)
+        }
+      }
       author := NewAuthor(ctx, id, username, "", profilePictureID, profilePicture)
       log.Printf("new message event name: %s", eventName)
       message := NewMessage(ctx, eventName, text, media, author)
@@ -112,10 +124,10 @@ func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan
 }
 
 func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
-	// |------------------------------------------------------------------------------------------------------|
-	// | NOTE: You must also import the appropriate DB connector, e.g. github.com/mattn/go-sqlite3 for SQLite |
-	// |------------------------------------------------------------------------------------------------------|
-	dbLog := waLog.Stdout("Database", "ERROR", true)
+  // |------------------------------------------------------------------------------------------------------|
+  // | NOTE: You must also import the appropriate DB connector, e.g. github.com/mattn/go-sqlite3 for SQLite |
+  // |------------------------------------------------------------------------------------------------------|
+  dbLog := waLog.Stdout("Database", "ERROR", true)
   _, err := sql.Open("sqlite3", "./sqlite.db")
   if err != nil {
     dbLog.Errorf("[-] failed to open database: %v", err)
@@ -123,61 +135,61 @@ func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
 
   container, err := sqlstore.New("sqlite3", "file:./sqlite.db?_foreign_keys=on", dbLog)
 
-	if err != nil {
-		panic(err)
-	}
+  if err != nil {
+    panic(err)
+  }
 
-	// If you want multiple sessions, remember their JIDs and use .GetDevice(jid) or .GetAllDevices() instead.
-	deviceStore, err := container.GetFirstDevice()
-	if err != nil {
-		panic(err)
-	}
+  // If you want multiple sessions, remember their JIDs and use .GetDevice(jid) or .GetAllDevices() instead.
+  deviceStore, err := container.GetFirstDevice()
+  if err != nil {
+    panic(err)
+  }
 
-	clientLog := waLog.Stdout("Client", "ERROR", true)
-	client := whatsmeow.NewClient(deviceStore, clientLog)
+  clientLog := waLog.Stdout("Client", "ERROR", true)
+  client := whatsmeow.NewClient(deviceStore, clientLog)
 
-	client.AddEventHandler(eventHandler(ctx, client, eventsChan))
+  client.AddEventHandler(eventHandler(ctx, client, eventsChan))
 
 
   go func (){
     // log.Println("[+] Starting authentication")
-	  if client.Store.ID == nil {
+    if client.Store.ID == nil {
       // log.Println("[+] No session found!")
       // log.Println("[+] Generating a QRCode")
-	  	// No ID stored, new login
-	  	qrChan, err := client.GetQRChannel(context.Background())
+      // No ID stored, new login
+      qrChan, err := client.GetQRChannel(context.Background())
       if err != nil {
         panic(err)
       }
 
-	  	err = client.Connect()
-	  	if err != nil {
-	  		panic(err)
-	  	}
+      err = client.Connect()
+      if err != nil {
+        panic(err)
+      }
 
       for {
         select {
-          case <- ctx.Done():
-            fmt.Println("[+] Whatsapp-auth: Context is done.")
-            client.Disconnect()
-          case evt := <- qrChan:
-	  		    if evt.Event == "code" {
-             eventsChan <- NewEvent(QRCodeEventName, evt.Code) 
-	  		    } else {
-             eventsChan <- NewEvent(LoginEventName, evt.Event) 
-	  		    }
-            return
+        case <- ctx.Done():
+          fmt.Println("[+] Whatsapp-auth: Context is done.")
+          client.Disconnect()
+        case evt := <- qrChan:
+          if evt.Event == "code" {
+            eventsChan <- NewEvent(QRCodeEventName, evt.Code) 
+          } else {
+            eventsChan <- NewEvent(LoginEventName, evt.Event) 
+          }
+          return
         }
       }
-	  } else {
-	  	// Already logged in, just connect
+    } else {
+      // Already logged in, just connect
       eventsChan <- NewEvent(SessionFoundEventName, "A session was found, connecting...") 
-	  	err = client.Connect()
-	  	if err != nil {
-	  		panic(err)
-	  	}
+      err = client.Connect()
+      if err != nil {
+        panic(err)
+      }
       eventsChan <- NewEvent(LoginSuccessEventName,"Sucessfull login") 
-	  }
+    }
     for {
       select {
       case <- ctx.Done():

@@ -1,25 +1,25 @@
 package ui
 
 import (
-	"bytes"
-	"fmt"
-	"log"
-	"os"
+  "bytes"
+  "fmt"
+  "log"
+  "os"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/list"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/iago-silva-unvoid/tmessage/sources"
-	"github.com/iago-silva-unvoid/tmessage/ui/media"
-	"github.com/mdp/qrterminal/v3"
+  "github.com/charmbracelet/bubbles/key"
+  "github.com/charmbracelet/bubbles/list"
+  tea "github.com/charmbracelet/bubbletea"
+  "github.com/charmbracelet/lipgloss"
+  "github.com/iago-silva-unvoid/tmessage/sources"
+  "github.com/iago-silva-unvoid/tmessage/ui/media"
+  "github.com/mdp/qrterminal/v3"
 )
 
 var (
   titleStyle = lipgloss.NewStyle().
-    Foreground(lipgloss.Color("#FFFDF5")).
-    Background(lipgloss.Color("#25A065")).
-    Padding(0, 1)
+  Foreground(lipgloss.Color("#FFFDF5")).
+  Background(lipgloss.Color("#25A065")).
+  Padding(0, 1)
   wppColor = lipgloss.Color("#25A065")
   docStyle = lipgloss.NewStyle().Margin(2,2)
 )
@@ -38,6 +38,7 @@ func newItem(eventName string, message *sources.Message) item {
     text = message.Text
   case sources.StickerMessageEventName:
     authorName = message.Author.Name + " - 🔖"
+    text = message.Text
   case sources.ImageMessageEventName:
     authorName = message.Author.Name + " - 📷"
     text = message.Text
@@ -46,6 +47,7 @@ func newItem(eventName string, message *sources.Message) item {
     text = message.Text
   case sources.AudioMessageEventName:
     authorName = message.Author.Name + " - 🎧"
+    text = message.Text
   }
   if text == "" {
     text = "[no text]"
@@ -71,17 +73,21 @@ type model struct {
 
 func initialModel(eventsChan chan *sources.Event) model {
   itemStyle := list.NewDefaultItemStyles()
-	itemStyle.SelectedTitle = lipgloss.NewStyle().
-		Border(lipgloss.NormalBorder(), false, false, false, true).
-		BorderForeground(wppColor).
-		Foreground(wppColor).
-		Padding(0, 0, 0, 1)
+  itemStyle.NormalDesc = itemStyle.NormalDesc.Height(2)
+  itemStyle.SelectedTitle = lipgloss.NewStyle().
+  Border(lipgloss.NormalBorder(), false, false, false, true).
+  BorderForeground(wppColor).
+  Foreground(wppColor).
+  Padding(0, 0, 0, 1)
 
-	itemStyle.SelectedDesc = itemStyle.SelectedTitle.
-		Foreground(wppColor)
+  itemStyle.SelectedDesc = itemStyle.SelectedTitle.
+  Foreground(wppColor).
+  Height(2)
+
 
   delegate := list.NewDefaultDelegate()
   delegate.Styles = itemStyle
+  delegate.SetHeight(3)
   delegate.ShortHelpFunc = func() []key.Binding {
     i :=
     key.NewBinding(
@@ -233,7 +239,7 @@ func (m model) View() string {
 
 func Run(eventsChan chan *sources.Event) {
   m := initialModel(eventsChan)
-  
+
   p := tea.NewProgram(m, tea.WithAltScreen()) 
   if _, err := p.Run(); err != nil {
     fmt.Printf("Alas, there's been an error: %v", err)
