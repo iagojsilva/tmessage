@@ -2,6 +2,7 @@ package sources
 
 import (
   "context"
+  "os"
   "fmt"
   "log"
 
@@ -15,6 +16,10 @@ import (
 )
 
 const (
+  DATABASE_DIR = "/home/iago/.tmessage/"
+  DATABASE_FILENAME = "sqlite.db"
+  DATABASE_PATH = DATABASE_DIR + DATABASE_FILENAME
+
   QRCodeEventName = "qrcode"
   TextMessageEventName = "text-message"
   VideoMessageEventName = "video-message"
@@ -128,12 +133,19 @@ func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
   // | NOTE: You must also import the appropriate DB connector, e.g. github.com/mattn/go-sqlite3 for SQLite |
   // |------------------------------------------------------------------------------------------------------|
   dbLog := waLog.Stdout("Database", "ERROR", true)
-  _, err := sql.Open("sqlite3", "./sqlite.db")
+  _, err := sql.Open("sqlite3", DATABASE_PATH)
   if err != nil {
     dbLog.Errorf("[-] failed to open database: %v", err)
   }
 
-  container, err := sqlstore.New("sqlite3", "file:./sqlite.db?_foreign_keys=on", dbLog)
+  _, err = os.Stat(DATABASE_DIR)
+  if os.IsNotExist(err) {
+    err = os.Mkdir(DATABASE_DIR, 0777)
+    if err != nil {
+      dbLog.Errorf("[-] failed to created database dir: %s, reason: %v", DATABASE_DIR, err)
+    }
+  }
+  container, err := sqlstore.New("sqlite3", fmt.Sprintf("file:%s?_foreign_keys=on", DATABASE_PATH), dbLog)
 
   if err != nil {
     panic(err)
