@@ -9,5 +9,5 @@ func PlayAudio(audioFilepath string) {
 }
 
 func PlayMessageNotification(){
-  PlayAudio("ui/media/new-notification.mp3")
+  PlayAudio("/home/iago/programming/tmessage/ui/media/new-notification.mp3")
 }

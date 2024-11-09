@@ -12,7 +12,7 @@ import (
 )
  
 func main() {
-  file, err := os.Create("debug.log")
+  file, err := os.Create("debug-all.log")
   if err != nil {
     log.Printf("failed to create log file %s, quiting.", file.Name())
     return
