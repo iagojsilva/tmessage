@@ -4,7 +4,7 @@ import "context"
 
 const (
   cacheName = "media"
-  cachePath = "./.cache/media"
+  cachePath = "/home/iago/programming/tmessage/.cache/media"
   MediaCacheContextKey = "media-cache"
 )
 
