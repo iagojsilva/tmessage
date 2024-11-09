@@ -34,6 +34,24 @@ const (
 
 type Whatsapp struct {}
 
+type FileLogger struct {}
+
+func (l FileLogger) Warnf(msg string, args ...interface{}) {
+  // log.Printf(msg, args)
+}
+func (l FileLogger) Errorf(msg string, args ...interface{}) {
+  log.Printf(msg, args...)
+}
+func (l FileLogger) Infof(msg string, args ...interface{}) {
+  // log.Printf(msg, args)
+}
+func (l FileLogger) Debugf(msg string, args ...interface{}) {
+  // log.Printf(msg, args)
+}
+func (l FileLogger) Sub(module string) waLog.Logger {
+  return l
+}
+
 func eventHandler(ctx context.Context, client *whatsmeow.Client, messagesCh chan *Event) func(interface{}){
   return func(evt interface{}) {
     var id string
@@ -132,20 +150,20 @@ func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
   // |------------------------------------------------------------------------------------------------------|
   // | NOTE: You must also import the appropriate DB connector, e.g. github.com/mattn/go-sqlite3 for SQLite |
   // |------------------------------------------------------------------------------------------------------|
-  dbLog := waLog.Stdout("Database", "ERROR", true)
+  logger := FileLogger{}
   _, err := sql.Open("sqlite3", DATABASE_PATH)
   if err != nil {
-    dbLog.Errorf("[-] failed to open database: %v", err)
+    logger.Errorf("[-] failed to open database: %v", err)
   }
 
   _, err = os.Stat(DATABASE_DIR)
   if os.IsNotExist(err) {
     err = os.Mkdir(DATABASE_DIR, 0777)
     if err != nil {
-      dbLog.Errorf("[-] failed to created database dir: %s, reason: %v", DATABASE_DIR, err)
+      logger.Errorf("[-] failed to created database dir: %s, reason: %v", DATABASE_DIR, err)
     }
   }
-  container, err := sqlstore.New("sqlite3", fmt.Sprintf("file:%s?_foreign_keys=on", DATABASE_PATH), dbLog)
+  container, err := sqlstore.New("sqlite3", fmt.Sprintf("file:%s?_foreign_keys=on", DATABASE_PATH), logger)
 
   if err != nil {
     panic(err)
@@ -157,8 +175,7 @@ func (w *Whatsapp) GetMessages(ctx context.Context, eventsChan chan *Event) {
     panic(err)
   }
 
-  clientLog := waLog.Stdout("Client", "ERROR", true)
-  client := whatsmeow.NewClient(deviceStore, clientLog)
+  client := whatsmeow.NewClient(deviceStore, logger)
 
   client.AddEventHandler(eventHandler(ctx, client, eventsChan))
 
